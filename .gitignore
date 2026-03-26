@@ -1,0 +1,6 @@
+.env
+*.pdf
+claude.md
+/.venv
+/dashboard
+og.txt
