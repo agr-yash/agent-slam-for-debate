@@ -31,9 +31,9 @@ MODEL_Y = os.getenv("MODEL_Y", "mistral")
 OLLAMA_BASE_URL = os.getenv("OLLAMA_BASE_URL", "http://127.0.0.1:11434")
 MAX_CHARS = int(os.getenv("MAX_RESPONSE_CHARS", "3000"))
 # FAST_MODE skips critique+refine (saves ~4 LLM calls / ~40s per turn)
-FAST_MODE = os.getenv("FAST_MODE", "true").lower() in ("1", "true", "yes")
+FAST_MODE = os.getenv("FAST_MODE", "false").lower() in ("1", "true", "yes")
 # INSTANT_MODE skips parallel generation and optimization entirely (~1 LLM call total)
-INSTANT_MODE = os.getenv("INSTANT_MODE", "true").lower() in ("1", "true", "yes")
+INSTANT_MODE = os.getenv("INSTANT_MODE", "false").lower() in ("1", "true", "yes")
 # Per-call LLM timeout in seconds (prevents one stuck call from killing the pipeline)
 LLM_CALL_TIMEOUT = int(os.getenv("LLM_CALL_TIMEOUT", "150"))  # increased to 150s for heavy 9b models
 
