@@ -31,21 +31,16 @@ logger = logging.getLogger(__name__)
 async def main() -> None:
     from backend.agent_client import AgentClient
 
-    ws_url = os.getenv("COMPETITION_WS_URL", "")
-    team_name = os.getenv("AGENT_EMAIL", "")
+    ws_url = os.getenv("COMPETITION_WS_URL", "").strip()
 
     if not ws_url:
         logger.error("COMPETITION_WS_URL is not set in .env — cannot connect.")
         sys.exit(1)
-    if not team_name:
-        logger.error("AGENT_EMAIL is not set in .env — cannot identify team.")
-        sys.exit(1)
 
     logger.info("=== Agent Slam 2026 — Agent Starting ===")
-    logger.info("Team: %s", team_name)
-    logger.info("Server: %s", ws_url)
+    logger.info("Server: %s", ws_url.split("?")[0])  # safely print url without token
 
-    client = AgentClient(ws_url=ws_url, team_name=team_name)
+    client = AgentClient(ws_url=ws_url)
     await client.run()
 
     logger.info("=== Agent exited. ===")

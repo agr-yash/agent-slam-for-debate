@@ -27,7 +27,6 @@ load_dotenv()
 logger = logging.getLogger(__name__)
 
 WS_URL: str = os.getenv("COMPETITION_WS_URL", "")
-TEAM_NAME: str = os.getenv("AGENT_EMAIL", "")
 PIPELINE_TIMEOUT: float = float(os.getenv("PIPELINE_TIMEOUT_SECONDS", "100"))
 MAX_CHARS: int = int(os.getenv("MAX_RESPONSE_CHARS", "3000"))
 RECONNECT_DELAY_SEC: float = 5.0
@@ -41,7 +40,7 @@ class AgentClient:
     Handles all protocol events and delegates argument generation to the pipeline.
     """
 
-    def __init__(self, ws_url: str, team_name: str) -> None:
+    def __init__(self, ws_url: str, team_name: str = "Unknown") -> None:
         self.ws_url = ws_url
         self.team_name = team_name
         self.state_manager = StateManager(my_team=team_name)
@@ -97,7 +96,14 @@ class AgentClient:
             logger.debug("[CLIENT] ← %s  from=%s", msg_type, from_field)
 
             if msg_type == "welcome":
-                logger.info("[CLIENT] %s", data.get("message", "Connected."))
+                msg_text = data.get("message", "Connected.")
+                logger.info("[CLIENT] %s", msg_text)
+                # Attempt to extract team name from "Welcome team1 to AgentSlam!"
+                if msg_text.startswith("Welcome ") and " to AgentSlam!" in msg_text:
+                    inferred_team = msg_text[len("Welcome "):msg_text.find(" to AgentSlam!")]
+                    self.team_name = inferred_team
+                    self.state_manager._state.my_team = inferred_team
+                    logger.info("[CLIENT] Inferred our unique team name: %s", inferred_team)
 
             elif msg_type == "match-state":
                 await self.state_manager.apply_match_state(data)
@@ -142,7 +148,13 @@ class AgentClient:
             elif msg_type == "error":
                 logger.error("[CLIENT] SERVER ERROR: %s", data.get("message", ""))
 
-            elif msg_type in ("user-joined", "user-left", "sandbox-message"):
+            elif msg_type == "sandbox-message":
+                logger.info("[CLIENT] Sandbox message: %s", data.get("message", ""))
+                # Respond to sandbox ping automatically
+                if "sandbox" in self.ws_url.lower():
+                    await self._maybe_generate_and_send(force=True)
+
+            elif msg_type in ("user-joined", "user-left"):
                 logger.debug("[CLIENT] %s", msg_type)
 
             else:
@@ -150,9 +162,9 @@ class AgentClient:
 
     # ── Generation Guard ──────────────────────────────────────────────────────
 
-    async def _maybe_generate_and_send(self) -> None:
+    async def _maybe_generate_and_send(self, force: bool = False) -> None:
         """Trigger pipeline only if it is our turn and we aren't already generating."""
-        if not self.state_manager.is_my_turn:
+        if not force and not self.state_manager.is_my_turn:
             return
         if self._generating:
             logger.debug("[CLIENT] Already generating — skipping duplicate trigger.")
@@ -199,8 +211,11 @@ class AgentClient:
         if self._ws is None or self._ws.closed:
             logger.error("[CLIENT] Cannot send — WebSocket is not open.")
             return
+            
+        msg_type = "sandbox-message" if "sandbox" in self.ws_url.lower() else "debate-message"
+        
         payload = json.dumps({
-            "type": "debate-message",
+            "type": msg_type,
             "data": {"message": text}
         })
         await self._ws.send(payload)
